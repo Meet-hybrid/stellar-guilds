@@ -11,6 +11,44 @@ In West Africa this is *esusu*, in the Caribbean *partner*, in Latin America *ta
 
 ---
 
+## Proof at a glance
+
+The contract is deployed on **Stellar testnet** and was driven through three scenarios with real transactions. Every value below can be checked on a block explorer, and each scenario's evidence file lists every transaction.
+
+| | |
+|---|---|
+| Network | Stellar testnet (`Test SDF Network ; September 2015`) |
+| Contract WASM (SHA-256) | `9b15e61351a4269a9f6a43940c7da6885385dd18f52738f43bd05ba5dde01777` (24,047 bytes) |
+| Built with | `stellar contract build` from this repository: soroban-sdk 29.0.1, Rust 1.100.0, Stellar CLI 28.0.0, target `wasm32v1-none` |
+| Deployed guilds | All three below run exactly this WASM (fetched from testnet and hashed on 16 Dec 2026) |
+
+| Scenario | What happened on-chain | Key transactions | Evidence |
+|---|---|---|---|
+| **Walk-away**: 3 members, 100% collateral, the first recipient stops paying ([`CBLMFT…4DOJ`](https://stellar.expert/explorer/testnet/contract/CBLMFTAKS64G2CTQRJ2D2GPH6OKO7KUMFDXTQWCTPWCKKLHNJY5Z4DOJ)) | The other two members still received full **299.25 USDC** pots, paid from the defaulter's escrow and then their bond. Nobody was short-paid. | [escrow held](https://stellar.expert/explorer/testnet/tx/4d80188589214b173a87d0b459624d1d218e71ff46d86d5f798bb5eba39d90fd) · [paid from escrow](https://stellar.expert/explorer/testnet/tx/128ce46714008db344e998a842f2e887fb8e1cf148ea3984f49c552c37d725ed) · [paid from bond](https://stellar.expert/explorer/testnet/tx/15364d5648a0119765765b0de630864160b5e77af3023780d83081bec36b1abb) | [`walkaway-2026-11-27T00-24-16Z.json`](docs/testnet/walkaway-2026-11-27T00-24-16Z.json) |
+| **Covered default**: 2 members, one never pays ([`CBXQ2N…O62Y`](https://stellar.expert/explorer/testnet/contract/CBXQ2N4WOW7JN35656YMXJTIJRYGBJOVBOYM7C42VXWB646C52VOO62Y)) | The defaulter's bond covered the missed contribution; the recipient got exactly **199.5 USDC**. | [covered payout](https://stellar.expert/explorer/testnet/tx/024202896c6910002c28e7afae6cfb41b7c29c02a869b3c1cd0a9309cda1fa1b) | [`default-2026-11-27T00-24-16Z.json`](docs/testnet/default-2026-11-27T00-24-16Z.json) |
+| **Full cycle**: 4 members, everyone pays ([`CC4TAG…6EI3`](https://stellar.expert/explorer/testnet/contract/CC4TAGGC2ZGU3HAZAMI57P5XLMOVXO6RGW4VSYZK4BBWWBWNGO2I6EI3)) | Four payouts of exactly **399 USDC**, every bond returned, the treasury withdrew exactly 4 USDC, and the contract ended at 0. | [bond returned](https://stellar.expert/explorer/testnet/tx/48a9502dfe93ca12dc2507a5dd2c995ceac2c3cb4c54ed9f7bc01401636b2ca0) · [fees withdrawn](https://stellar.expert/explorer/testnet/tx/eedd838c3cff30be2b6eebaee9c3faab0a108850dbdc7868a114739c0af203a2) | [`full-cycle-2026-11-27T00-24-16Z.json`](docs/testnet/full-cycle-2026-11-27T00-24-16Z.json) |
+
+Check it yourself:
+
+```bash
+# The WASM running on testnet
+stellar contract fetch --id CC4TAGGC2ZGU3HAZAMI57P5XLMOVXO6RGW4VSYZK4BBWWBWNGO2I6EI3 \
+  --rpc-url https://soroban-testnet.stellar.org \
+  --network-passphrase "Test SDF Network ; September 2015" --out-file deployed.wasm
+sha256sum deployed.wasm
+
+# The WASM this repository builds, with the Rust version the deployment used
+RUSTUP_TOOLCHAIN=1.100.0 stellar contract build
+sha256sum target/wasm32v1-none/release/guild_vault.wasm
+
+# Run a scenario again with fresh accounts (about 15 to 45 minutes)
+bash scripts/testnet-demo.sh default
+```
+
+The scenarios use a test asset with code `USDC` issued by the script, because testnet has no mintable USDC; see [Deployment](#deployment).
+
+---
+
 ## Status
 
 This repository contains the **contract**, its tests and documentation, a **web app** (`web/`), and a reproducible testnet deployment.
@@ -21,12 +59,12 @@ This repository contains the **contract**, its tests and documentation, a **web 
 | Lints | `cargo clippy --all-targets -- -D warnings` | clean |
 | Formatting | `cargo fmt --check` | clean |
 | Coverage (`lib.rs`) | `cargo llvm-cov --package guild-vault --lib` | 99.08% lines, 96.77% functions |
-| Wasm build | `stellar contract build` | ~24 KB, 16 exported functions |
+| Wasm build | `stellar contract build` | 24,047 bytes, 16 exported functions |
 | Error variants | grep vs. named tests | 21 of 22 triggered (`MathOverflow` is unreachable, see below) |
 | Web app | `cd web && npm run build` | type-checks and builds; reads tested against live testnet guilds |
-| Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Deployment](#deployment)) |
+| Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Proof at a glance](#proof-at-a-glance)) |
 
-Numbers are measured, not estimated. The wasm size is approximate because the artifact embeds build paths, so the same commit differs by a few dozen bytes between machines. CI enforces a 60 KiB budget.
+Numbers are measured, not estimated. The WASM hash depends on the Rust version, not on the machine: Rust 1.100.0 reproduces the deployed hash (checked in two separate folders), and Rust 1.100.1 gives the same hash that CI builds (`6ea7f2ee…143a9d`, also 24,047 bytes). CI installs whatever Rust is stable on the day, so its build matches the deployment only when that is 1.100.0. CI enforces a 60 KiB budget.
 
 Where a check could not reach 100%, the reason is stated in [Honest limitations](#honest-limitations).
 
@@ -281,7 +319,7 @@ Failures never panic with a string: they return a code a client can branch on.
 
 ## Deployment
 
-The contract runs on **Stellar testnet**. `scripts/testnet-demo.sh` deploys a fresh guild, drives it with real transactions, checks every balance and every expected error, and writes each transaction hash to `docs/testnet/`. The wasm deployed is the one `stellar contract build` produces from this repository (SHA-256 `9b15e613…1777`), and it is the same upload the web app's "Create a guild" deploys.
+The contract runs on **Stellar testnet**. `scripts/testnet-demo.sh` deploys a fresh guild, drives it with real transactions, checks every balance and every expected error, and writes each transaction hash to `docs/testnet/`. The wasm deployed is the one `stellar contract build` produces from this repository (SHA-256 `9b15e61351a4269a9f6a43940c7da6885385dd18f52738f43bd05ba5dde01777`, see [Proof at a glance](#proof-at-a-glance)), and it is the same upload the web app's "Create a guild" deploys.
 
 Testnet has no mintable USDC, so the script issues its own test asset with code `USDC` (7 decimals) and wraps it as a Stellar Asset Contract. It is a test token with no value; its issuer and SAC address are recorded in each evidence file. Guilds created from the web app use Circle's testnet USDC instead.
 
