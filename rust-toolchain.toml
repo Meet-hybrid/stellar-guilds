@@ -1,0 +1,8 @@
+# The deployed testnet WASM (sha256 9b15e613...1777) was built with this exact
+# Rust release. A different patch release compiles different bytes, so the
+# version is pinned to keep the build reproducible. Change it only together
+# with a redeploy and an updated "Proof at a glance".
+[toolchain]
+channel = "1.100.0"
+targets = ["wasm32v1-none"]
+components = ["rustfmt", "clippy"]
