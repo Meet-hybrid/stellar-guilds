@@ -58,6 +58,11 @@ These are documented design decisions, not vulnerabilities:
 - Members are expected to verify the guild parameters (contribution, round length, seat count, treasury address) before joining. The contract enforces bounds but cannot tell anyone that a 60-day round is a bad idea.
 - The contract assumes the Stellar Asset Contract address of USDC is passed, never the issuer account. `initialize` proves the address implements SEP-41 metadata by calling `decimals()` on it.
 
+## Design review documents
+
+- [`docs/threat-model.md`](docs/threat-model.md): assets, actors, threats, mitigations and residual risks.
+- [`docs/audit-preparation.md`](docs/audit-preparation.md): audit scope, invariants, commands and open questions.
+
 ## Repository security
 
 Changes reach `main` only through controls that a contributor cannot switch off:
