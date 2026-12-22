@@ -1,6 +1,7 @@
 import { addr, deployFromHash, i128, invoke, latestLedger, read, struct, tokenBalance, u32 } from './stellar'
 import { GUILD_WASM_HASH } from '../config'
 import { fee, heldAt, outlook } from './economics'
+import { canSettle as isSettleDue, deadlineOf, graceEndOf } from './round'
 
 // Mirrors of the contract types (`contracts/guild-vault/src/types.rs`).
 // i128 values arrive as bigint, u32 values as number.
@@ -80,10 +81,9 @@ export async function loadGuild(id: string): Promise<Guild> {
 
   const phase: Phase =
     round.index >= config.total_rounds ? 'completed' : round.start_ledger === 0 ? 'forming' : 'active'
-  const deadline = round.start_ledger + config.round_duration_ledgers
-  const graceEnd = deadline + config.grace_period_ledgers
-  const allPaid = round.paid_count === config.total_rounds
-  const canSettle = phase === 'active' && ledger >= deadline && (allPaid || ledger > graceEnd)
+  const deadline = deadlineOf(config, round)
+  const graceEnd = graceEndOf(config, round)
+  const canSettle = isSettleDue(config, round, ledger)
 
   return {
     id,

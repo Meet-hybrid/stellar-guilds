@@ -79,7 +79,14 @@ cargo test --all
 cargo clippy --all-targets -- -D warnings
 cargo fmt --all -- --check
 cd web && npm ci --ignore-scripts && npm test && npm run build
+node --experimental-strip-types --test scripts/keeper/settle-due.test.ts
 ```
+
+The pure payout rules live in `web/src/lib/economics.ts` and `web/src/lib/round.ts`.
+Both are tested by `web/test/*.test.mjs`. The keeper in `scripts/keeper/settle-due.ts`
+uses the same `round.ts` settlement rules, so it cannot settle before the contract
+allows it; `scripts/keeper/settle-due.test.ts` checks its argument parsing, CLI JSON
+parsing and state decisions.
 
 Wasm build (requires `stellar-cli` 28.x, pinned in CI):
 

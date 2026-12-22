@@ -23,7 +23,7 @@ This repository contains the **contract**, its tests and documentation, a **web 
 | Coverage (`lib.rs`) | `cargo llvm-cov --package guild-vault --lib` | 99.08% lines, 96.77% functions |
 | Wasm build | `stellar contract build` | ~24 KB, 16 exported functions |
 | Error variants | grep vs. named tests | 21 of 22 triggered (`MathOverflow` is unreachable, see below) |
-| Web app | `cd web && npm test && npm run build` | 6 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
+| Web app | `cd web && npm test && npm run build` | 13 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
 | Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Deployment](#deployment)) |
 
 Numbers are measured, not estimated. The wasm size is approximate because the artifact embeds build paths, so the same commit differs by a few dozen bytes between machines. CI enforces a 60 KiB budget.
@@ -233,7 +233,7 @@ make size                       # fails if the wasm exceeds the 60 KiB budget
 cd web
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 6 unit tests for payout economics
+npm test           # 13 unit tests for payout economics and round rules
 npm run build      # type-check (vue-tsc) and production build
 ```
 
@@ -244,7 +244,23 @@ You need the [Freighter](https://www.freighter.app/) wallet switched to **Testne
 | `/create` | Deploys a fresh instance of the uploaded wasm and calls `initialize`. Shows, live, what each seat is paid, holds and could leave unbacked at the chosen collateral level. |
 | `/guild/:id` | Round timeline with deadline and grace, members in payout order with status, bond, escrow and debt, and every action the connected account can take. |
 
+Home lists your recently opened guilds that are due to settle. It offers **Settle** and **Settle all due** buttons when a wallet is connected.
+
 Optional environment variables: `VITE_RPC_URL` and `VITE_GUILD_WASM_HASH` (to point "Create a guild" at a different upload).
+
+### Keeper
+
+`scripts/keeper/settle-due.ts` settles due rounds without the web app. It reads `get_config` and `get_round` from each guild, uses the same settlement rules as the contract and the web app (`web/src/lib/round.ts`), and only calls `distribute_payout` when the rules allow it. Dry run is the default.
+
+```bash
+# Check guilds without sending anything. A public key works for simulation.
+node --experimental-strip-types scripts/keeper/settle-due.ts --source <key-or-G-address> C...
+
+# Send distribute_payout for each due guild. The source must be able to sign.
+node --experimental-strip-types scripts/keeper/settle-due.ts --source <signing-key> --execute C... C...
+```
+
+It needs Node 22+ and `stellar-cli` 28.x. Options: `--network`, `--rpc-url`, `--help`. Environment variables `STELLAR_ACCOUNT`, `STELLAR_NETWORK` and `STELLAR_RPC_URL` can supply defaults. The script exits with 1 if a read or settlement fails.
 
 ---
 
@@ -337,7 +353,6 @@ A realistic journey is: a member cashes in local currency to USDC through an anc
 
 Each item is an open issue with scope and acceptance criteria; see the [issue list](https://github.com/Meet-hybrid/stellar-guilds/issues). Highlights:
 
-- A keeper script that settles due rounds, and a "settle all due guilds" mode in the web app
 - Guild history in the web app from `getEvents`, and a guild directory
 - A TypeScript client package generated from contract bindings
 - SEP-24 anchor cash-in/cash-out journey
