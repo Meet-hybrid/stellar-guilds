@@ -49,6 +49,8 @@
 mod types;
 
 #[cfg(test)]
+mod props;
+#[cfg(test)]
 mod test;
 
 pub use types::*;
