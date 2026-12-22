@@ -1,4 +1,5 @@
 import { Networks } from '@stellar/stellar-sdk'
+import { USDC_DECIMALS } from './lib/money'
 
 /** Stellar testnet. The contract is not deployed to mainnet. */
 export const NETWORK = {
@@ -22,7 +23,7 @@ export const USDC = {
   issuer: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
   sac: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
   faucet: 'https://faucet.circle.com/',
-  decimals: 7,
+  decimals: USDC_DECIMALS,
 }
 
 /** Average testnet close time, used only to turn ledgers into human durations. */

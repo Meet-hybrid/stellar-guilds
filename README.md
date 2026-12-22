@@ -9,6 +9,15 @@ A guild is a group that agrees on a contribution and a round length. Every round
 
 In West Africa this is *esusu*, in the Caribbean *partner*, in Latin America *tanda*, in East Africa *chama*. What they have in common is that a human treasurer holds the cash and the group relies on social pressure to stop an early recipient from walking away. Stellar Guilds replaces the treasurer with a contract and the social pressure with collateral: see [Default protection](#default-protection).
 
+## Why Stellar
+
+- **USDC on Stellar.** Contributions and payouts use USDC, a Stellar asset with a Stellar Asset Contract. Members hold dollars, not a volatile token.
+- **Fast, low-cost settlement.** Stellar closes a ledger about every 5 seconds. A guild can run in minutes or in months, and network fees stay small for recurring contributions and payouts.
+- **Rules enforced by Soroban.** The contract, not a treasurer, holds the money and fixes the payout order. Token transfers are atomic: a failed transfer leaves no state change.
+- **No backend.** The web app reads contract state over RPC and signs with Freighter. The testnet evidence in this repo shows full cycles, defaults and repayments with real transactions.
+
+Stellar Guilds is on **testnet only** today. Mainnet use needs an independent audit first.
+
 ---
 
 ## Status
@@ -23,7 +32,7 @@ This repository contains the **contract**, its tests and documentation, a **web 
 | Coverage (`lib.rs`) | `cargo llvm-cov --package guild-vault --lib` | 99.08% lines, 96.77% functions |
 | Wasm build | `stellar contract build` | ~24 KB, 16 exported functions |
 | Error variants | grep vs. named tests | 21 of 22 triggered (`MathOverflow` is unreachable, see below) |
-| Web app | `cd web && npm test && npm run build` | 13 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
+| Web app | `cd web && npm test && npm run build` | 17 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
 | Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Deployment](#deployment)) |
 
 Numbers are measured, not estimated. The wasm size is approximate because the artifact embeds build paths, so the same commit differs by a few dozen bytes between machines. CI enforces a 60 KiB budget.
@@ -233,7 +242,7 @@ make size                       # fails if the wasm exceeds the 60 KiB budget
 cd web
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 13 unit tests for payout economics and round rules
+npm test           # 17 unit tests for payout economics, amounts and round rules
 npm run build      # type-check (vue-tsc) and production build
 ```
 
