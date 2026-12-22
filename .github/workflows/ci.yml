@@ -26,6 +26,13 @@ jobs:
         run: bash scripts/guildguard/test-scan.sh
       - name: GuildReview regression tests
         run: bash scripts/guildreview/test-review.sh
+      - name: Deployment evidence consistency
+        run: python3 scripts/check-deployment-evidence.py
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Keeper regression tests
+        run: node --experimental-strip-types --test scripts/keeper/settle-due.test.ts
 
   contract:
     name: Build and test
@@ -120,5 +127,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       # --ignore-scripts: no dependency lifecycle hook runs in CI.
       - run: npm ci --ignore-scripts
+      - name: Web unit tests
+        run: npm test
       - name: Type-check and build
         run: npm run build

@@ -1,5 +1,7 @@
 import { addr, deployFromHash, i128, invoke, latestLedger, read, struct, tokenBalance, u32 } from './stellar'
 import { GUILD_WASM_HASH } from '../config'
+import { fee, heldAt, outlook } from './economics'
+import { canSettle as isSettleDue, deadlineOf, graceEndOf } from './round'
 
 // Mirrors of the contract types (`contracts/guild-vault/src/types.rs`).
 // i128 values arrive as bigint, u32 values as number.
@@ -62,8 +64,8 @@ export interface Guild {
   canSettle: boolean
 }
 
-const FEE_BPS = 25n
-const BPS = 10_000n
+export { fee, heldAt, outlook }
+export type { SeatOutlook } from './economics'
 
 export async function loadGuild(id: string): Promise<Guild> {
   const [config, round, seats, vault, treasury, collateral, ledger] = await Promise.all([
@@ -79,10 +81,9 @@ export async function loadGuild(id: string): Promise<Guild> {
 
   const phase: Phase =
     round.index >= config.total_rounds ? 'completed' : round.start_ledger === 0 ? 'forming' : 'active'
-  const deadline = round.start_ledger + config.round_duration_ledgers
-  const graceEnd = deadline + config.grace_period_ledgers
-  const allPaid = round.paid_count === config.total_rounds
-  const canSettle = phase === 'active' && ledger >= deadline && (allPaid || ledger > graceEnd)
+  const deadline = deadlineOf(config, round)
+  const graceEnd = graceEndOf(config, round)
+  const canSettle = isSettleDue(config, round, ledger)
 
   return {
     id,
@@ -98,42 +99,6 @@ export async function loadGuild(id: string): Promise<Guild> {
     graceEnd,
     canSettle,
   }
-}
-
-// --- Economics (mirrors `distribute_payout`) --------------------------------
-
-export function fee(pool: bigint): bigint {
-  return (pool * FEE_BPS) / BPS
-}
-
-/** Escrow the contract holds back from the recipient of round `r`. */
-export function heldAt(c: bigint, seats: number, bps: number, r: number, bond = c): bigint {
-  const dues = (c * BigInt(seats - 1 - r) * BigInt(bps)) / BPS
-  return dues > bond ? dues - bond : 0n
-}
-
-export interface SeatOutlook {
-  round: number
-  /** Transferred at payout when everyone pays. */
-  paidNow: bigint
-  /** Held in escrow and returned round by round. */
-  held: bigint
-  /** Dues still owed after receiving. */
-  dues: bigint
-  /** Part of those dues not backed by bond or escrow. */
-  unbacked: bigint
-}
-
-/** What every seat receives, holds and could leave unbacked. */
-export function outlook(c: bigint, seats: number, bps: number): SeatOutlook[] {
-  const pool = c * BigInt(seats)
-  const net = pool - fee(pool)
-  return Array.from({ length: seats }, (_, r) => {
-    const held = heldAt(c, seats, bps, r)
-    const dues = c * BigInt(seats - 1 - r)
-    const backed = c + held
-    return { round: r, paidNow: net - held, held, dues, unbacked: dues > backed ? dues - backed : 0n }
-  })
 }
 
 // --- Actions ----------------------------------------------------------------

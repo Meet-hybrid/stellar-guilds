@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { StrKey } from '@stellar/stellar-sdk'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { recentGuilds } from '../lib/guild'
+import { actions, loadGuild, recentGuilds } from '../lib/guild'
 import { short } from '../lib/format'
+import { account, connect } from '../lib/wallet'
 import { DEMO_GUILDS } from '../demo'
 
 const router = useRouter()
@@ -11,8 +12,70 @@ const input = ref('')
 const recent = recentGuilds()
 const valid = computed(() => StrKey.isValidContract(input.value.trim()))
 
+const due = ref<{ id: string; round: number }[]>([])
+const checking = ref(false)
+const checked = ref(false)
+const busy = ref<string | null>(null)
+const settlingAll = ref(false)
+const message = ref<string | null>(null)
+
+async function checkDue() {
+  if (!recent.length) return
+  checking.value = true
+  const list: { id: string; round: number }[] = []
+  for (const id of recent) {
+    try {
+      const guild = await loadGuild(id)
+      if (guild.canSettle) list.push({ id, round: guild.round.index + 1 })
+    } catch {
+      // An unreachable or unknown contract stays out of the due list.
+    }
+  }
+  due.value = list
+  checked.value = true
+  checking.value = false
+}
+
+onMounted(checkDue)
+
 function open() {
   if (valid.value) router.push(`/guild/${input.value.trim()}`)
+}
+
+async function settleOne(id: string) {
+  if (!account.value) return connect()
+  busy.value = id
+  message.value = null
+  try {
+    await actions.settle(account.value, id)
+    message.value = `Settlement sent for ${short(id)}.`
+    await checkDue()
+  } catch (e) {
+    message.value = (e as Error).message
+  } finally {
+    busy.value = null
+  }
+}
+
+async function settleAll() {
+  if (due.value.length === 0) return
+  if (!account.value) return connect()
+  const targets = due.value.map((d) => d.id)
+  settlingAll.value = true
+  message.value = null
+  for (const id of targets) {
+    try {
+      await actions.settle(account.value, id)
+    } catch (e) {
+      message.value = `${short(id)}: ${(e as Error).message}`
+      break
+    }
+  }
+  settlingAll.value = false
+  await checkDue()
+  if (!message.value) {
+    message.value = `Settlement sent for ${targets.length} due guild${targets.length === 1 ? '' : 's'}.`
+  }
 }
 </script>
 
@@ -70,6 +133,28 @@ function open() {
         <h3>Recently opened</h3>
         <RouterLink v-for="g in recent" :key="g" :to="`/guild/${g}`" class="mono">{{ short(g) }}</RouterLink>
       </div>
+      <div v-if="recent.length" class="due-box">
+        <div class="spread">
+          <h3>Due rounds</h3>
+          <div class="row">
+            <button class="btn small ghost" :disabled="checking" @click="checkDue">
+              {{ checking ? 'Checking…' : 'Refresh' }}
+            </button>
+            <button v-if="due.length" class="btn small primary" :disabled="!!busy || settlingAll" @click="settleAll">
+              {{ settlingAll ? 'Settling…' : 'Settle all due' }}
+            </button>
+          </div>
+        </div>
+        <p v-if="checked && due.length === 0" class="muted small">None of your recently opened guilds can settle right now.</p>
+        <ul v-if="due.length" class="due-list">
+          <li v-for="d in due" :key="d.id">
+            <RouterLink class="mono" :to="`/guild/${d.id}`">{{ short(d.id) }}</RouterLink>
+            <span class="muted small">round {{ d.round }}</span>
+            <button class="btn small primary" :disabled="!!busy || settlingAll" @click="settleOne(d.id)">Settle</button>
+          </li>
+        </ul>
+        <p v-if="message" class="muted small" role="status">{{ message }}</p>
+      </div>
     </div>
     <div class="card">
       <h2>Testnet evidence</h2>
@@ -99,4 +184,9 @@ function open() {
 .recent h3 { width: 100%; font-size: 0.85rem; color: var(--muted); margin: 0; }
 .demo-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .demo-list li { display: flex; flex-direction: column; }
+.due-box { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 0.6rem; }
+.due-box h3 { font-size: 0.95rem; margin: 0; }
+.due-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.due-list li { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.due-list .btn { margin-left: auto; }
 </style>
