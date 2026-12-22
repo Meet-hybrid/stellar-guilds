@@ -20,6 +20,7 @@ That is the whole setup. There is no database, no environment file, and no exter
 | `wasm32v1-none` target | building the contract | `rustup target add wasm32v1-none` |
 | `stellar-cli` 28.x | `stellar contract build`, deployment | https://developers.stellar.org/docs/tools/developer-tools/cli/install-cli |
 | `cargo-llvm-cov` | coverage locally | `cargo install cargo-llvm-cov --locked` |
+| Node.js 22+ | web app and keeper tests | https://nodejs.org |
 
 ## Project layout
 
@@ -49,7 +50,7 @@ contracts/guild-vault/
 | `make build` | `stellar contract build` |
 | `make size` | fails if the wasm exceeds the 60 KiB budget |
 
-Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (6 unit tests cover the payout economics: fee, escrow held and seat outlook).
+Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (13 unit tests cover the payout economics and the round settlement rules). The keeper tests: `node --experimental-strip-types --test scripts/keeper/settle-due.test.ts`.
 
 ## Rules for contract changes
 
