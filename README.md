@@ -60,19 +60,16 @@ The scenarios use a test asset with code `USDC` issued by the script, because te
 
 ## Status
 
-This repository contains the **contract**, its tests and documentation, a **web app** (`web/`), and a reproducible testnet deployment.
+This repository contains two **contracts** (`guild-vault` and `guild-directory`), their tests and documentation, a **web app** (`web/`), and a reproducible testnet deployment.
 
 | Check | Command | Result |
 |---|---|---|
-| Unit tests | `cargo test` | 44 passing, 0 failing (43 scenario tests + 1 randomised property test) |
+| Unit tests | `cargo test --all` | 61 passing, 0 failing (43 vault scenario tests + 1 vault property test + 17 directory tests) |
 | Lints | `cargo clippy --all-targets -- -D warnings` | clean |
 | Formatting | `cargo fmt --check` | clean |
-| Coverage (`lib.rs`) | `cargo llvm-cov --package guild-vault --lib` | 99.08% lines, 96.77% functions |
-| Wasm build | `stellar contract build` | 24,047 bytes, 16 exported functions |
-| Error variants | grep vs. named tests | 21 of 22 triggered (`MathOverflow` is unreachable, see below) |
-| Web app | `cd web && npm run build` | type-checks and builds; reads tested against live testnet guilds |
-| Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Proof at a glance](#proof-at-a-glance)) |
-| Web app | `cd web && npm test && npm run build` | 13 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
+| Coverage | `cargo llvm-cov --workspace --lib` | CI gates both contracts at 99% lines; `guild-vault` measured 99.08% lines, 96.77% functions |
+| Wasm build | `stellar contract build` | both contracts build; `guild_vault.wasm` is 24,047 bytes (16 exported functions), `guild_directory.wasm` is 6,040 bytes (6 exported functions) |
+| Error variants | grep vs. named tests | vault: 21 of 22 triggered (`MathOverflow` is unreachable, see below); directory: 5 of 5 |
 | Web app | `cd web && npm test && npm run build` | 17 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
 | Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Deployment](#deployment)) |
 
@@ -125,8 +122,17 @@ What this does **not** do: it cannot give an early recipient uncollateralized cr
 │                0.25%        ──► TreasuryBalance                │
 │  withdraw_treasury_fees ──────────────────► treasury (auth)    │
 └───────────────────────────────┬────────────────────────────────┘
-                                │
-                  ┌─────────────▼──────────────┐
+                                │  get_config().admin
+                                │  proves who controls the guild
+┌───────────────────────────────▼────────────────────────────────┐
+│              contracts/guild-directory (immutable)             │
+│                                                                │
+│  persistent: GuildList (Vec<Address>, registration order)      │
+│              Entry(addr): admin, name, description             │
+│  register / update / unregister ──► guild admin auth           │
+│  list(start, limit) / get_entry / guild_count ──► reads        │
+└────────────────────────────────────────────────────────────────┘
+                  ┌─────────────┬──────────────┐
                   │  USDC Stellar Asset        │
                   │  Contract (SAC)            │
                   └────────────────────────────┘
@@ -134,7 +140,7 @@ What this does **not** do: it cannot give an early recipient uncollateralized cr
 web/  Vue 3 + TypeScript app: reads by RPC simulation, writes signed with Freighter
 ```
 
-There is no backend, no database, no indexer, and no keeper. The contract is the system; the web app is a client for it.
+There is no backend, no database, no indexer, and no keeper. The contracts are the system; the web app is a client for them.
 
 ### Storage
 
@@ -149,6 +155,23 @@ There is no backend, no database, no indexer, and no keeper. The contract is the
 | `MemberState(addr)` | persistent | Paid flag, received flag, bond, escrow, debt, shortfall claim, missed rounds, reputation |
 
 Persistent entries have their TTL extended on every read and write, so an active guild does not fall into archival.
+
+### Guild directory contract
+
+`contracts/guild-directory` is a public list of guild vaults. It holds no funds and has no admin of its own. A listing is controlled by the guild's admin, and the directory proves that admin comes from the vault: `register` calls `get_config()` on the guild vault and requires the `admin` address's signature. An address that is not an initialized guild vault fails the call.
+
+| Function | Who can call | Notes |
+|---|---|---|
+| `register(guild, name, description)` | guild admin | One listing per guild. Name 1–64 bytes, description up to 256 bytes. |
+| `update(guild, name, description)` | guild admin | Changes the name and description. |
+| `unregister(guild)` | guild admin | Removes the listing. Registration order of the other guilds is kept. |
+| `get_entry(guild)` | anyone | One listing, or none. |
+| `list(start, limit)` | anyone | One page in registration order. `limit` is 1–20. |
+| `guild_count()` | anyone | Number of listed guilds. |
+
+Errors: `AlreadyRegistered` (1), `NotRegistered` (2), `InvalidName` (3), `DescriptionTooLong` (4), `InvalidPage` (5). Events: `registered`, `updated`, `unregistered`.
+
+The directory does not check whether a guild is honest, active or solvent. It records only what the guild admin publishes, and the admin can change or remove it at any time. Clients must still read the guild vault for terms and balances.
 
 ---
 
@@ -267,7 +290,7 @@ Prerequisites:
 git clone https://github.com/Meet-hybrid/stellar-guilds.git
 cd stellar-guilds
 rustup target add wasm32v1-none
-cargo test                      # 44 tests
+cargo test --all                # 61 tests
 make check                      # fmt + clippy + tests, exactly what CI runs
 make build                      # stellar contract build
 make size                       # fails if the wasm exceeds the 60 KiB budget
@@ -345,6 +368,26 @@ struct GuildParams {
 
 Parameter bounds enforced by `initialize`: contribution ≥ 0.1 USDC, 2 ≤ seats ≤ 50, round length 120–1,051,200 ledgers (~10 minutes to ~60 days), grace ≤ 120,960 ledgers (~7 days), `collateral_bps ≤ 10_000`, `admin != treasury`.
 
+### Directory interface
+
+```rust
+register(env, guild, name: String, description: String) -> Result<(), Error>  // guild admin auth
+update(env, guild, name: String, description: String)   -> Result<(), Error>  // guild admin auth
+unregister(env, guild)                                  -> Result<(), Error>  // guild admin auth
+get_entry(env, guild)                                   -> Option<DirectoryEntry>
+list(env, start: u32, limit: u32)                       -> Result<Vec<DirectoryEntry>, Error>
+guild_count(env)                                        -> u32
+
+struct DirectoryEntry {
+    guild: Address,
+    admin: Address,            // read from the vault's get_config()
+    name: String,              // 1..=64 bytes
+    description: String,       // 0..=256 bytes
+}
+```
+
+Directory errors: codes 1–5 (`AlreadyRegistered`, `NotRegistered`, `InvalidName`, `DescriptionTooLong`, `InvalidPage`). Events: `registered`, `updated`, `unregistered`.
+
 ### Errors
 
 Typed `#[contracterror]` values, codes 1–22: `AlreadyInitialized`, `NotInitialized`, `AlreadyMember`, `NotMember`, `GuildFull`, `AlreadyPaid`, `RoundNotReady`, `NotAllPaid`, `GraceNotExpired`, `AlreadyDefaulted`, `NoFeesToWithdraw`, `InvalidParams`, `MathOverflow`, `Completed`, `NotActive`, `DepositWindowClosed`, `GuildNotFull`, `MemberHasPaid`, `AlreadyStarted`, `NotCompleted`, `NothingToWithdraw`, `NoDebt`.
@@ -404,7 +447,8 @@ A realistic journey is: a member cashes in local currency to USDC through an anc
 
 Each item is an open issue with scope and acceptance criteria; see the [issue list](https://github.com/Meet-hybrid/stellar-guilds/issues). Highlights:
 
-- Guild history in the web app from `getEvents`, and a guild directory
+- Guild history in the web app from `getEvents`
+- A directory page in the web app for the `guild-directory` contract
 - A TypeScript client package generated from contract bindings
 - SEP-24 anchor cash-in/cash-out journey
 - Storage-archival integration test against a live network
