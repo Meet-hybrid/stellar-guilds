@@ -28,6 +28,11 @@ jobs:
         run: bash scripts/guildreview/test-review.sh
       - name: Deployment evidence consistency
         run: python3 scripts/check-deployment-evidence.py
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Keeper regression tests
+        run: node --experimental-strip-types --test scripts/keeper/settle-due.test.ts
 
   contract:
     name: Build and test
