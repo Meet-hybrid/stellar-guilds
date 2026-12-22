@@ -17,13 +17,13 @@ This repository contains the **contract**, its tests and documentation, a **web 
 
 | Check | Command | Result |
 |---|---|---|
-| Unit tests | `cargo test` | 43 passing, 0 failing |
+| Unit tests | `cargo test` | 44 passing, 0 failing (43 scenario tests + 1 randomised property test) |
 | Lints | `cargo clippy --all-targets -- -D warnings` | clean |
 | Formatting | `cargo fmt --check` | clean |
 | Coverage (`lib.rs`) | `cargo llvm-cov --package guild-vault --lib` | 99.08% lines, 96.77% functions |
 | Wasm build | `stellar contract build` | ~24 KB, 16 exported functions |
 | Error variants | grep vs. named tests | 21 of 22 triggered (`MathOverflow` is unreachable, see below) |
-| Web app | `cd web && npm run build` | type-checks and builds; reads tested against live testnet guilds |
+| Web app | `cd web && npm test && npm run build` | 6 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
 | Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Deployment](#deployment)) |
 
 Numbers are measured, not estimated. The wasm size is approximate because the artifact embeds build paths, so the same commit differs by a few dozen bytes between machines. CI enforces a 60 KiB budget.
@@ -178,6 +178,17 @@ What the admin can do: nothing at all except pay for the deployment. `initialize
 7. `paid_count ≤ member_count ≤ 50`.
 8. A failed token transfer leaves no state change: the whole invocation reverts.
 
+## Security review
+
+Two documents support an independent review:
+
+- [`docs/threat-model.md`](docs/threat-model.md): assets, actors, trust
+  assumptions, threats, mitigations and residual risks.
+- [`docs/audit-preparation.md`](docs/audit-preparation.md): scope, files to
+  read, invariants, commands, known limitations and questions for an auditor.
+
+---
+
 ## Honest limitations
 
 These are real and are not hidden. A reviewer should find them written down, not discover them.
@@ -206,7 +217,7 @@ Prerequisites:
 git clone https://github.com/Meet-hybrid/stellar-guilds.git
 cd stellar-guilds
 rustup target add wasm32v1-none
-cargo test                      # 43 tests
+cargo test                      # 44 tests
 make check                      # fmt + clippy + tests, exactly what CI runs
 make build                      # stellar contract build
 make size                       # fails if the wasm exceeds the 60 KiB budget
@@ -222,6 +233,7 @@ make size                       # fails if the wasm exceeds the 60 KiB budget
 cd web
 npm install
 npm run dev        # http://localhost:5173
+npm test           # 6 unit tests for payout economics
 npm run build      # type-check (vue-tsc) and production build
 ```
 
@@ -281,7 +293,7 @@ Failures never panic with a string: they return a code a client can branch on.
 
 ## Deployment
 
-The contract runs on **Stellar testnet**. `scripts/testnet-demo.sh` deploys a fresh guild, drives it with real transactions, checks every balance and every expected error, and writes each transaction hash to `docs/testnet/`. The wasm deployed is the one `stellar contract build` produces from this repository (SHA-256 `9b15e613…1777`), and it is the same upload the web app's "Create a guild" deploys.
+The contract runs on **Stellar testnet**. `scripts/testnet-demo.sh` deploys a fresh guild, drives it with real transactions, checks every balance and every expected error, and writes each transaction hash to `docs/testnet/`. The wasm deployed is the one `stellar contract build` produces from this repository (SHA-256 `9b15e613…1777`), and it is the same upload the web app's "Create a guild" deploys. CI checks that every evidence file parses and that the recorded hash matches the web app configuration. A local build can differ by a few bytes because the artifact embeds build paths.
 
 Testnet has no mintable USDC, so the script issues its own test asset with code `USDC` (7 decimals) and wraps it as a Stellar Asset Contract. It is a test token with no value; its issuer and SAC address are recorded in each evidence file. Guilds created from the web app use Circle's testnet USDC instead.
 
@@ -326,12 +338,23 @@ A realistic journey is: a member cashes in local currency to USDC through an anc
 Each item is an open issue with scope and acceptance criteria; see the [issue list](https://github.com/Meet-hybrid/stellar-guilds/issues). Highlights:
 
 - A keeper script that settles due rounds, and a "settle all due guilds" mode in the web app
-- Property-based tests over random sequences of joins, payments, misses and repayments, checking invariants 1–3
 - Guild history in the web app from `getEvents`, and a guild directory
 - A TypeScript client package generated from contract bindings
 - SEP-24 anchor cash-in/cash-out journey
 - Storage-archival integration test against a live network
 - `stellar-cli` 29 for builds (the SDK is already on 29)
+
+---
+
+## Repository history
+
+The first commit on 18 October 2026 included a `PROJECT-PLAN.md` and README and
+CONTRIBUTING text that described participation in a Drips Wave before the
+project had been approved. That framing was removed 21 minutes later in commit
+`3cb1788` ("docs: remove Drips Wave framing from the published repo"), and the
+plan file was deleted. No approval, rewards or contributor work resulted from
+it. The project does not run a paid bounty programme. Issues carry complexity
+labels only as time estimates.
 
 ---
 

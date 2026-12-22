@@ -29,10 +29,13 @@ contracts/guild-vault/
 └── src/
     ├── lib.rs      contract entrypoints + storage helpers
     ├── types.rs    constants, storage keys, data types, typed errors
-    └── test.rs     the test suite
+    ├── test.rs     scenario tests: lifecycle, errors, auth, boundaries, invariants
+    └── props.rs    randomised property tests over sequences of calls
 ```
 
 `lib.rs` keeps each entrypoint thin: validate, move tokens, mutate storage, emit an event. Anything with arithmetic or branching is a helper so it can be tested in isolation.
+
+`props.rs` drives the contract through random sequences of joins, exits, payments, settlements, defaults, debt repayments and withdrawals. It checks balance, collateral and debt invariants after every call, including calls that return an error.
 
 ## Checks
 
@@ -46,7 +49,7 @@ contracts/guild-vault/
 | `make build` | `stellar contract build` |
 | `make size` | fails if the wasm exceeds the 60 KiB budget |
 
-Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm run build`.
+Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (6 unit tests cover the payout economics: fee, escrow held and seat outlook).
 
 ## Rules for contract changes
 
@@ -57,6 +60,7 @@ Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Cur
 5. **No `panic!` in the contract.** Return a typed error. Panic strings cannot be matched by a frontend and are not part of the interface.
 6. **Document every public function and every storage key.**
 7. **Do not weaken a test to make a change pass.** If an assertion is wrong, say so in the PR with the reasoning; do not delete the assertion.
+8. **Keep the property test invariants true.** Any change to accounting must still pass `cargo test props::` with no invariant relaxed.
 
 ## Style
 
@@ -79,7 +83,7 @@ There is no paid bounty programme. Issues carry a complexity label purely so you
 ### Workflow
 
 1. **Find an issue** labelled `status: available`. Read it fully, including its "Out of scope" section.
-2. **Claim it** by commenting on the issue. A maintainer applies `status: in-progress`. One open claimed issue per contributor at a time.
+2. **Claim it** by commenting on the issue. A maintainer applies `status: in-progress`. One open claimed issue at a time.
 3. **Branch from `main`**: `git checkout -b feat/123-short-slug`.
 4. **Implement against the acceptance criteria** in the issue. They are a checklist, not a suggestion.
 5. **Run `make check`** and paste the output in the PR description.
