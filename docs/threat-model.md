@@ -1,8 +1,9 @@
 # Threat model
 
 This document describes what the guild vault protects, who can attack it, and
-which risks remain. It covers the `guild-vault` contract and the web client in
-`web/`. It does not cover the Stellar network, the USDC issuer, or wallets.
+which risks remain. It covers the `guild-vault` contract, the `guild-directory`
+contract and the web client in `web/`. It does not cover the Stellar network,
+the USDC issuer, or wallets.
 
 ## System in one paragraph
 
@@ -27,6 +28,20 @@ entrypoint, and no way to change the schedule after `initialize`.
 4. **The payout order** itself: each member's right to receive one pot in seat
    order.
 5. **Reputation records** written on chain (informational only).
+
+### Guild directory
+
+`contracts/guild-directory/src/lib.rs` holds no funds. It stores one listing
+per guild (admin, name, description) and a list of guild addresses. A listing
+can be created, changed or removed only with the signature of the admin that
+the guild vault's `get_config()` returns. The directory reads that admin itself,
+so a caller cannot claim to be another guild's admin. Limits: name 1–64 bytes,
+description up to 256 bytes, page size 1–20, one listing per guild (tests
+`test_register_requires_vault_admin_auth`, `test_update_requires_admin_auth`,
+`test_unregister_requires_admin_auth`, `test_register_rejects_duplicate`).
+Residual risk: a listing says nothing about a guild's honesty or solvency, and
+the admin can change or remove it at any time. Clients must read the vault for
+terms and balances.
 
 ## Actors
 
