@@ -1,0 +1,20 @@
+{
+  "scenario": "guild-directory",
+  "network": "testnet",
+  "status": "passed",
+  "started_at": "2026-12-22T12:57:53Z",
+  "contract_id": "CBDRJX36SRPIOKHYJDB74GX2U35N3N6KJOPB2EOZ3YHJ4E45KM2QBAAD",
+  "wasm_sha256": "cd1fd3feb6c24b17306ad79f0c7c675031141d72867f688457e2e038c7177e3a",
+  "directory_contract_id": "CBDRJX36SRPIOKHYJDB74GX2U35N3N6KJOPB2EOZ3YHJ4E45KM2QBAAD",
+  "demo_guild_contract_id": "CAFWF2FSWKBAGB67BYSZYXQZ2LW6Y5IBJPOOWL2VPPMQO54FLPLAKXC5",
+  "vault_wasm_sha256": "9b15e61351a4269a9f6a43940c7da6885385dd18f52738f43bd05ba5dde01777",
+  "steps": [
+    {"step": "built guild-directory wasm with stellar contract build", "detail": {"wasm_bytes": 6040, "exported_functions": ["get_entry", "guild_count", "list", "register", "unregister", "update"]}},
+    {"step": "uploaded guild-directory wasm to testnet", "tx": "440b684c9aa62ab94d5f9919c376450ef84d43e76fb76c4f68463d380ebd9df4", "detail": {"wasm_hash": "cd1fd3feb6c24b17306ad79f0c7c675031141d72867f688457e2e038c7177e3a"}},
+    {"step": "deployed guild-directory instance", "tx": "2bd80080d4e5adb845243340ecce977133b9c9631cc8f744fb9f310216f0e0b2", "detail": {"contract_id": "CBDRJX36SRPIOKHYJDB74GX2U35N3N6KJOPB2EOZ3YHJ4E45KM2QBAAD"}},
+    {"step": "deployed a demo guild-vault instance from the already-uploaded vault wasm", "tx": "1c96b2f1f5de651dc69ebf610218ed2418cec37c1c9bb85667bc1dcb02aedec5", "detail": {"contract_id": "CAFWF2FSWKBAGB67BYSZYXQZ2LW6Y5IBJPOOWL2VPPMQO54FLPLAKXC5", "wasm_sha256": "9b15e61351a4269a9f6a43940c7da6885385dd18f52738f43bd05ba5dde01777"}},
+    {"step": "initialized the demo guild vault", "tx": "d9999d9c61ee68f02da1dca6ae4a933a78bfd24f64d1bf050f477cc58e970843", "detail": {"admin": "GBAX742DWD4MEI2V2X4OVM7YTWVKWLGNDQ5VRDBNZX23LKZLKEHKK3ZC", "contribution_amount": "1000000000", "total_rounds": 2}},
+    {"step": "registered the demo guild in the directory (admin signature from the vault)", "tx": "ce4f3880fd2a8e02711cb76920d96e36e70a2c99f8d0ce1547f2e36f97994003", "detail": {"name": "Demo Guild"}},
+    {"step": "read guild_count, list, and get_entry from the directory; all returned the registered entry"}
+  ]
+}
