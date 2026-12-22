@@ -32,6 +32,13 @@ contracts/guild-vault/
     ├── types.rs    constants, storage keys, data types, typed errors
     ├── test.rs     scenario tests: lifecycle, errors, auth, boundaries, invariants
     └── props.rs    randomised property tests over sequences of calls
+
+contracts/guild-directory/
+├── Cargo.toml
+└── src/
+    ├── lib.rs      guild registry entrypoints + storage helpers
+    ├── types.rs    limits, storage keys, DirectoryEntry, typed errors
+    └── test.rs     17 tests against real guild vaults
 ```
 
 `lib.rs` keeps each entrypoint thin: validate, move tokens, mutate storage, emit an event. Anything with arithmetic or branching is a helper so it can be tested in isolation.
@@ -50,7 +57,7 @@ contracts/guild-vault/
 | `make build` | `stellar contract build` |
 | `make size` | fails if the wasm exceeds the 60 KiB budget |
 
-Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (17 unit tests cover the payout economics, USDC amounts and the round settlement rules). The keeper tests: `node --experimental-strip-types --test scripts/keeper/settle-due.test.ts`.
+Coverage: `cargo llvm-cov --workspace --lib --show-missing-lines` (CI gates both contracts at 99% lines). `guild-vault` measured 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (17 unit tests cover the payout economics, USDC amounts and the round settlement rules). The keeper tests: `node --experimental-strip-types --test scripts/keeper/settle-due.test.ts`.
 
 ## Rules for contract changes
 

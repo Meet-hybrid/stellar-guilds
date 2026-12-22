@@ -4,6 +4,12 @@ This document collects what an independent reviewer needs to audit the
 `guild-vault` contract. It is written for a reviewer who has not seen the
 repository before.
 
+The repository also has a second contract, `guild-directory`, a registry of
+guild vaults. It holds no funds. It reads `get_config().admin` from a guild
+vault and requires that admin's signature to register, update or remove a
+listing. This audit scope covers `guild-vault` only; the directory is small and
+is tested against real vault instances in `contracts/guild-directory/src/test.rs`.
+
 ## Scope
 
 - **Contract:** `contracts/guild-vault/src/lib.rs`, `types.rs`.

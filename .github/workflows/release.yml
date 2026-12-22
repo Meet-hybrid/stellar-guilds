@@ -53,6 +53,7 @@ jobs:
               return subprocess.check_output(cmd, text=True).strip().splitlines()[0]
 
           wasm = Path("target/wasm32v1-none/release/guild_vault.wasm")
+          directory_wasm = Path("target/wasm32v1-none/release/guild_directory.wasm")
           manifest = {
               "schema": 1,
               "project": "stellar-guilds",
@@ -62,6 +63,8 @@ jobs:
               "source": {
                   "contracts/guild-vault/src/lib.rs": sha256("contracts/guild-vault/src/lib.rs"),
                   "contracts/guild-vault/src/types.rs": sha256("contracts/guild-vault/src/types.rs"),
+                  "contracts/guild-directory/src/lib.rs": sha256("contracts/guild-directory/src/lib.rs"),
+                  "contracts/guild-directory/src/types.rs": sha256("contracts/guild-directory/src/types.rs"),
                   "Cargo.toml": sha256("Cargo.toml"),
                   "Cargo.lock": sha256("Cargo.lock"),
               },
@@ -76,6 +79,11 @@ jobs:
                   "asset": "guild_vault.wasm",
                   "bytes": wasm.stat().st_size,
                   "sha256": sha256(wasm),
+              },
+              "directory_wasm": {
+                  "asset": "guild_directory.wasm",
+                  "bytes": directory_wasm.stat().st_size,
+                  "sha256": sha256(directory_wasm),
               },
               "testnet_deployment": {
                   "wasm_sha256": "9b15e61351a4269a9f6a43940c7da6885385dd18f52738f43bd05ba5dde01777",
@@ -94,5 +102,6 @@ jobs:
           set -euo pipefail
           gh release upload "$TAG" \
             target/wasm32v1-none/release/guild_vault.wasm \
+            target/wasm32v1-none/release/guild_directory.wasm \
             provenance-manifest.json \
             --clobber
