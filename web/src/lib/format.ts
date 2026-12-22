@@ -1,24 +1,7 @@
-import { NETWORK, SECONDS_PER_LEDGER, USDC } from '../config'
+import { NETWORK, SECONDS_PER_LEDGER } from '../config'
+import { toStroops, usdc } from './money'
 
-const UNIT = 10n ** BigInt(USDC.decimals)
-
-/** Stroops to a USDC string with at most 2–7 decimals, no trailing zeros past 2. */
-export function usdc(stroops: bigint | number): string {
-  const v = BigInt(stroops)
-  const neg = v < 0n
-  const abs = neg ? -v : v
-  const whole = abs / UNIT
-  let frac = (abs % UNIT).toString().padStart(USDC.decimals, '0').replace(/0+$/, '')
-  if (frac.length < 2) frac = frac.padEnd(2, '0')
-  return `${neg ? '−' : ''}${whole.toLocaleString('en-US')}.${frac}`
-}
-
-/** A decimal USDC string to stroops. Returns null for invalid input. */
-export function toStroops(value: string): bigint | null {
-  const m = value.trim().match(/^(\d+)(?:\.(\d{0,7}))?$/)
-  if (!m) return null
-  return BigInt(m[1]) * UNIT + BigInt((m[2] ?? '').padEnd(USDC.decimals, '0'))
-}
+export { toStroops, usdc }
 
 /** Ledger count to a rough human duration. */
 export function duration(ledgers: number): string {
