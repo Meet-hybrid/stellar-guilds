@@ -109,6 +109,40 @@ export function parseRound(raw: Record<string, unknown>): RoundCursor {
   }
 }
 
+export interface MemberState {
+  has_paid: boolean
+}
+
+export function parseMembersJson(output: string): string[] {
+  const start = output.indexOf('[')
+  const end = output.lastIndexOf(']')
+  if (start === -1 || end <= start) throw new Error('stellar CLI did not return a member list')
+  const parsed = JSON.parse(output.slice(start, end + 1))
+  if (!Array.isArray(parsed)) throw new Error('stellar CLI did not return a member list')
+  return parsed.map((value) => String(value))
+}
+
+export function parseMemberState(raw: Record<string, unknown>): MemberState {
+  return { has_paid: raw.has_paid === true }
+}
+
+export function unpaidMembers(members: string[], paid: Record<string, boolean>): string[] {
+  return members.filter((member) => paid[member] !== true)
+}
+
+export function isNotYetError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return /Error\(Contract, #(7|8|9|14|15)\)/.test(message) ||
+    /RoundNotReady|NotAllPaid|GraceNotExpired|NotActive|\bCompleted\b/.test(message)
+}
+
+export function isBenignHandleDefaultError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error)
+  return isNotYetError(error) ||
+    /Error\(Contract, #(10|18)\)/.test(message) ||
+    /AlreadyDefaulted|MemberHasPaid/.test(message)
+}
+
 export function decideGuild(
   id: string,
   config: RoundConfig,
@@ -129,7 +163,7 @@ function stellar(args: string[]): string {
   return execFileSync('stellar', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 }
 
-function readView(options: KeeperOptions, id: string, fn: string): Record<string, unknown> {
+function readView(options: KeeperOptions, id: string, fn: string, extra: string[] = []): Record<string, unknown> {
   const args = [
     'contract',
     'invoke',
@@ -142,8 +176,49 @@ function readView(options: KeeperOptions, id: string, fn: string): Record<string
     '--send=no',
     '--',
     fn,
+    ...extra,
   ]
-  return parseCliJson(stellar(args))
+  return parseCliJson(stellar(args)) as Record<string, unknown>
+}
+
+function readMembers(options: KeeperOptions, id: string): string[] {
+  const args = [
+    'contract',
+    'invoke',
+    '--id',
+    id,
+    '--source-account',
+    options.source!,
+    '--network',
+    options.network,
+    '--send=no',
+    '--',
+    'get_members',
+  ]
+  return parseMembersJson(stellar(args))
+}
+
+function readMemberState(options: KeeperOptions, id: string, member: string): MemberState {
+  const raw = readView(options, id, 'get_member', ['--who', member])
+  return parseMemberState(raw)
+}
+
+function sendHandleDefault(options: KeeperOptions, id: string, member: string): void {
+  const args = [
+    'contract',
+    'invoke',
+    '--id',
+    id,
+    '--source-account',
+    options.source!,
+    '--network',
+    options.network,
+    '--',
+    'handle_default',
+    '--delinquent_member',
+    member,
+  ]
+  stellar(args)
 }
 
 function sendSettlement(options: KeeperOptions, id: string): string | null {
@@ -192,6 +267,7 @@ export async function run(options: KeeperOptions): Promise<number> {
     try {
       const config = parseConfig(readView(options, id, 'get_config'))
       const round = parseRound(readView(options, id, 'get_round'))
+      const members = readMembers(options, id)
       const decision = decideGuild(id, config, round, ledger)
       const label = `${id} round ${round.index + 1}`
       if (!decision.due) {
@@ -199,11 +275,47 @@ export async function run(options: KeeperOptions): Promise<number> {
         continue
       }
       if (!options.execute) {
-        console.log(`${label}: due - ${decision.reason} (dry run; pass --execute to send)`)
+        const unpaid = members.filter((member) => {
+          try {
+            return !readMemberState(options, id, member).has_paid
+          } catch {
+            return false
+          }
+        })
+        console.log(
+          `${label}: due - ${decision.reason} (dry run; ${unpaid.length} unpaid member(s); pass --execute to send)`,
+        )
         continue
       }
-      const tx = sendSettlement(options, id)
-      console.log(`${label}: settled${tx ? ` (tx ${tx})` : ''}`)
+      for (const member of members) {
+        let state: MemberState
+        try {
+          state = readMemberState(options, id, member)
+        } catch {
+          continue
+        }
+        if (state.has_paid) continue
+        try {
+          sendHandleDefault(options, id, member)
+          console.log(`${label}: flagged default for ${member}`)
+        } catch (error) {
+          if (isBenignHandleDefaultError(error)) {
+            console.log(`${label}: ${member} already handled or not yet eligible`)
+            continue
+          }
+          throw error
+        }
+      }
+      try {
+        const tx = sendSettlement(options, id)
+        console.log(`${label}: settled${tx ? ` (tx ${tx})` : ''}`)
+      } catch (error) {
+        if (isNotYetError(error)) {
+          console.log(`${label}: not yet - ${(error as Error).message}`)
+          continue
+        }
+        throw error
+      }
     } catch (error) {
       console.error(`${id}: ${(error as Error).message}`)
       failures++

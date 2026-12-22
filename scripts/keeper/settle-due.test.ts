@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { decideGuild, extractTxHash, parseArgs, parseCliJson, parseConfig, parseRound } from './settle-due.ts'
+import { decideGuild, extractTxHash, isBenignHandleDefaultError, isNotYetError, parseArgs, parseCliJson, parseConfig, parseMemberState, parseMembersJson, parseRound, unpaidMembers } from './settle-due.ts'
 
 const GUILD = 'CC4TAGGC2ZGU3HAZAMI57P5XLMOVXO6RGW4VSYZK4BBWWBWNGO2I6EI3'
 const CONFIG = { total_rounds: 4, round_duration_ledgers: 120, grace_period_ledgers: 50 }
@@ -53,4 +53,24 @@ test('extractTxHash reads the transaction hash from CLI output', () => {
   assert.equal(extractTxHash(`Signing transaction: ${hash}`), hash)
   assert.equal(extractTxHash(`https://stellar.expert/explorer/testnet/tx/${hash}`), hash)
   assert.equal(extractTxHash('no transaction here'), null)
+})
+
+test('parseMembersJson and parseMemberState read keeper inputs', () => {
+  assert.deepEqual(parseMembersJson('["CA", "CB"]'), ['CA', 'CB'])
+  assert.throws(() => parseMembersJson('{"not":"a list"}'), /did not return a member list/)
+  assert.deepEqual(parseMemberState({ has_paid: true }), { has_paid: true })
+  assert.deepEqual(parseMemberState({ has_paid: false }), { has_paid: false })
+})
+
+test('unpaidMembers selects members that have not paid', () => {
+  assert.deepEqual(unpaidMembers(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c'])
+})
+
+test('keeper treats contract not-yet errors as non-failures', () => {
+  assert.equal(isNotYetError(new Error('stellar: Error(Contract, #7)')), true)
+  assert.equal(isNotYetError(new Error('Error(Contract, #8)')), true)
+  assert.equal(isNotYetError(new Error('Error(Contract, #9)')), true)
+  assert.equal(isNotYetError(new Error('boom')), false)
+  assert.equal(isBenignHandleDefaultError(new Error('Error(Contract, #10)')), true)
+  assert.equal(isBenignHandleDefaultError(new Error('Error(Contract, #18)')), true)
 })
