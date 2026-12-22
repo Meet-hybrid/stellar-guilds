@@ -262,11 +262,11 @@ withdraw_collateral(env, member)           -> Result<(), Error>   // after the f
 withdraw_treasury_fees(env)                -> Result<(), Error>   // treasury auth
 get_config(env)                            -> Result<GuildConfig, Error>
 get_round(env)                             -> Result<RoundState, Error>
-get_member(env, who)                       -> Result<Option<MemberState>, Error>
-get_members(env)                           -> Result<Vec<Address>, Error>
-get_vault_balance(env)                     -> Result<i128, Error>
-get_treasury_balance(env)                  -> Result<i128, Error>
-get_collateral_balance(env)                -> Result<i128, Error>
+get_member(env, who)                       -> Option<MemberState>
+get_members(env)                           -> Vec<Address>
+get_vault_balance(env)                     -> i128
+get_treasury_balance(env)                  -> i128
+get_collateral_balance(env)                -> i128
 
 struct GuildParams {
     contribution_amount: i128,     // stroops; also the bond
