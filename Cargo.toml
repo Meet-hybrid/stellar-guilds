@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/guild-vault"]
+members = ["contracts/guild-vault", "contracts/guild-directory"]
 
 [workspace.package]
 version = "0.1.0"

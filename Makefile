@@ -2,13 +2,14 @@
 CARGO ?= cargo
 CONTRACT_DIR := contracts/guild-vault
 WASM := target/wasm32v1-none/release/guild_vault.wasm
+DIRECTORY_WASM := target/wasm32v1-none/release/guild_directory.wasm
 MAX_WASM_KB := 60
 
 .PHONY: all build test fmt fmt-check lint check wasm size clean
 
 all: check
 
-## Compile the contract for the Soroban VM (wasm32v1-none).
+## Compile both contracts for the Soroban VM (wasm32v1-none).
 build:
 	stellar contract build
 
@@ -31,13 +32,15 @@ lint:
 ## Everything CI runs.
 check: fmt-check lint test
 
-## Fail if the contract exceeds the size budget.
+## Fail if either contract exceeds the size budget.
 size: build
-	@size=$$(wc -c < $(WASM)); \
-	echo "guild_vault.wasm: $$size bytes"; \
-	if [ $$size -gt $$(( $(MAX_WASM_KB) * 1024 )) ]; then \
-		echo "ERROR: wasm exceeds $(MAX_WASM_KB) KiB budget" >&2; exit 1; \
-	fi
+	@for file in $(WASM) $(DIRECTORY_WASM); do \
+		size=$$(wc -c < $$file); \
+		echo "$$file: $$size bytes"; \
+		if [ $$size -gt $$(( $(MAX_WASM_KB) * 1024 )) ]; then \
+			echo "ERROR: $$file exceeds $(MAX_WASM_KB) KiB budget" >&2; exit 1; \
+		fi; \
+	done
 
 clean:
 	$(CARGO) clean

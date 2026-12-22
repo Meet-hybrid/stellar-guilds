@@ -12,6 +12,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   WASM_PATH: target/wasm32v1-none/release/guild_vault.wasm
+  DIRECTORY_WASM_PATH: target/wasm32v1-none/release/guild_directory.wasm
   WASM_BUDGET_BYTES: 61440
 
 jobs:
@@ -78,18 +79,22 @@ jobs:
       - name: Enforce wasm size budget
         run: |
           set -euo pipefail
-          size=$(wc -c < "$WASM_PATH")
-          echo "guild_vault.wasm: $size bytes (budget $WASM_BUDGET_BYTES)"
-          if [ "$size" -gt "$WASM_BUDGET_BYTES" ]; then
-            echo "::error::wasm exceeds the size budget"
-            exit 1
-          fi
+          for file in "$WASM_PATH" "$DIRECTORY_WASM_PATH"; do
+            size=$(wc -c < "$file")
+            echo "$file: $size bytes (budget $WASM_BUDGET_BYTES)"
+            if [ "$size" -gt "$WASM_BUDGET_BYTES" ]; then
+              echo "::error::$file exceeds the size budget"
+              exit 1
+            fi
+          done
 
-      - name: Upload wasm artifact
+      - name: Upload wasm artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: guild-vault-wasm
-          path: ${{ env.WASM_PATH }}
+          name: contracts-wasm
+          path: |
+            ${{ env.WASM_PATH }}
+            ${{ env.DIRECTORY_WASM_PATH }}
           if-no-files-found: error
 
   coverage:
@@ -109,11 +114,11 @@ jobs:
       - name: Install cargo-llvm-cov
         uses: taiki-e/install-action@cargo-llvm-cov
 
-      # Measured at 99.72% lines on lib.rs. The residue is macro-generated SDK
-      # glue, which cannot execute in the in-process test harness. The gate is
-      # set to the real measured floor rather than a number chosen to look good.
+      # Measured on both contracts. The residue is macro-generated SDK glue,
+      # which cannot execute in the in-process test harness. The gate is set to
+      # the real measured floor rather than a number chosen to look good.
       - name: Coverage
-        run: cargo llvm-cov --package guild-vault --lib --fail-under-lines 99 --show-missing-lines
+        run: cargo llvm-cov --workspace --lib --fail-under-lines 99 --show-missing-lines
 
   web:
     name: Web app

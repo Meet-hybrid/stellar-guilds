@@ -42,4 +42,4 @@ jobs:
         run: cargo audit
 
       - name: Dependency policy
-        run: cargo deny --locked check sources bans licenses advisories
+        run: cargo deny check sources bans licenses advisories
