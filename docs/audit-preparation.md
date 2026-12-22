@@ -11,8 +11,9 @@ repository before.
   `contracts/guild-vault/src/props.rs` (1 randomised property over 64
   pseudo-random sequences of up to 30 calls, checking accounting invariants
   after every call).
-- **Client:** `web/src/lib/economics.ts` (payout economics), `guild.ts` and
-  `format.ts`, with unit tests in `web/test/economics.test.mjs`.
+- **Client:** `web/src/lib/economics.ts` (payout economics), `money.ts`
+  (USDC amounts), `round.ts` (settlement rules), `guild.ts` and `format.ts`,
+  with unit tests in `web/test/*.test.mjs`.
 - **Deployment:** the wasm deployed to testnet (hash in
   `docs/testnet/*.json` and `web/src/config.ts`) is built from this repository.
 - **Not in scope:** Stellar Core, the Soroban host, the USDC issuer, Freighter,
@@ -82,8 +83,8 @@ cd web && npm ci --ignore-scripts && npm test && npm run build
 node --experimental-strip-types --test scripts/keeper/settle-due.test.ts
 ```
 
-The pure payout rules live in `web/src/lib/economics.ts` and `web/src/lib/round.ts`.
-Both are tested by `web/test/*.test.mjs`. The keeper in `scripts/keeper/settle-due.ts`
+The pure payout rules live in `web/src/lib/economics.ts`, `web/src/lib/money.ts`
+and `web/src/lib/round.ts`. All are tested by `web/test/*.test.mjs`. The keeper in `scripts/keeper/settle-due.ts`
 uses the same `round.ts` settlement rules, so it cannot settle before the contract
 allows it; `scripts/keeper/settle-due.test.ts` checks its argument parsing, CLI JSON
 parsing and state decisions.

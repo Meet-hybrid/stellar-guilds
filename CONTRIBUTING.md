@@ -50,7 +50,7 @@ contracts/guild-vault/
 | `make build` | `stellar contract build` |
 | `make size` | fails if the wasm exceeds the 60 KiB budget |
 
-Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (13 unit tests cover the payout economics and the round settlement rules). The keeper tests: `node --experimental-strip-types --test scripts/keeper/settle-due.test.ts`.
+Coverage: `cargo llvm-cov --package guild-vault --lib --show-missing-lines`. Current: 99.08% lines on `lib.rs` (the uncovered lines are explained in the README under Honest limitations). The web app: `cd web && npm install && npm test && npm run build` (17 unit tests cover the payout economics, USDC amounts and the round settlement rules). The keeper tests: `node --experimental-strip-types --test scripts/keeper/settle-due.test.ts`.
 
 ## Rules for contract changes
 

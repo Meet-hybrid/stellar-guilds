@@ -52,3 +52,19 @@ test('outlook matches the README table for a 5 x 100 USDC guild at 100%', () => 
   assert.equal(seats[0].held, 3n * CONTRIBUTION)
   assert.equal(seats[0].unbacked, 0n)
 })
+
+test('outlook matches the README table for a 5 x 100 USDC guild at 50%', () => {
+  const seats = outlook(CONTRIBUTION, 5, 5_000)
+  // Same 498.75 net, 100 held => 398.75 paid now; 100 of remaining dues is unbacked.
+  assert.equal(seats[0].paidNow, 3_987_500_000n)
+  assert.equal(seats[0].held, CONTRIBUTION)
+  assert.equal(seats[0].unbacked, 2n * CONTRIBUTION)
+})
+
+test('outlook matches the README table for a 5 x 100 USDC guild at 0%', () => {
+  const seats = outlook(CONTRIBUTION, 5, 0)
+  // Nothing held; 100 of dues backed by the bond, 300 unbacked and recorded as debt.
+  assert.equal(seats[0].paidNow, 4_987_500_000n)
+  assert.equal(seats[0].held, 0n)
+  assert.equal(seats[0].unbacked, 3n * CONTRIBUTION)
+})
