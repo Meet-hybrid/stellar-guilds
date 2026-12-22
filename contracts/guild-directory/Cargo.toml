@@ -1,0 +1,17 @@
+[package]
+name = "guild-directory"
+description = "On-chain directory of Stellar Guilds vaults, controlled by each guild's admin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+guild-vault = { path = "../guild-vault" }
