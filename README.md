@@ -46,8 +46,8 @@ stellar contract fetch --id CC4TAGGC2ZGU3HAZAMI57P5XLMOVXO6RGW4VSYZK4BBWWBWNGO2I
   --network-passphrase "Test SDF Network ; September 2015" --out-file deployed.wasm
 sha256sum deployed.wasm
 
-# The WASM this repository builds, with the Rust version the deployment used
-RUSTUP_TOOLCHAIN=1.100.0 stellar contract build
+# The WASM this repository builds (rust-toolchain.toml pins the Rust release the deployment used)
+stellar contract build
 sha256sum target/wasm32v1-none/release/guild_vault.wasm
 
 # Run a scenario again with fresh accounts (about 15 to 45 minutes)
@@ -76,7 +76,7 @@ This repository contains the **contract**, its tests and documentation, a **web 
 | Web app | `cd web && npm test && npm run build` | 17 unit tests pass; type-checks and builds; reads tested against live testnet guilds |
 | Testnet | `scripts/testnet-demo.sh` | full cycle, a covered default, and an early recipient walking away, all with real transactions ([Deployment](#deployment)) |
 
-Numbers are measured, not estimated. The WASM hash depends on the Rust version, not on the machine: Rust 1.100.0 reproduces the deployed hash (checked in two separate folders), and Rust 1.100.1 gives the same hash that CI builds (`6ea7f2ee…143a9d`, also 24,047 bytes). CI installs whatever Rust is stable on the day, so its build matches the deployment only when that is 1.100.0. CI enforces a 60 KiB budget.
+Numbers are measured, not estimated. The WASM hash depends on the Rust version, not on the machine: Rust 1.100.0 reproduces the deployed hash (checked in two separate folders), and Rust 1.100.1 gives the same hash that CI builds (`6ea7f2ee…143a9d`, also 24,047 bytes). `rust-toolchain.toml` pins 1.100.0, so local builds and CI build the deployed WASM. CI enforces a 60 KiB budget.
 
 Where a check could not reach 100%, the reason is stated in [Honest limitations](#honest-limitations).
 
