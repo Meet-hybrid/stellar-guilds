@@ -41,8 +41,10 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          # Same release as rust-toolchain.toml: the deployed WASM was built with it.
+          toolchain: 1.100.0
           targets: wasm32v1-none
           components: rustfmt, clippy
 
@@ -97,8 +99,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: 1.100.0
           components: llvm-tools-preview
 
       - uses: Swatinem/rust-cache@v2
